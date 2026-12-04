@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const http = require('node:http');
 const test = require('node:test');
 const {
@@ -161,6 +162,36 @@ test('serves clear 400 JSON responses for invalid API inputs without closing the
   }
   const healthy = await request('/api/usage');
   assert.equal(healthy.status, 200);
+});
+
+test('returns JSON on a static file read failure and keeps serving API requests', async (t) => {
+  const originalReadFileSync = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (file, ...args) => {
+    if (String(file).endsWith('index.html')) throw new Error('simulated missing page');
+    return originalReadFileSync.call(fs, file, ...args);
+  });
+
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const port = server.address().port;
+  const request = (requestPath) => new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port, path: requestPath }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (part) => { body += part; });
+      res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(body) }));
+    });
+    req.on('error', reject);
+  });
+
+  const page = await request('/');
+  assert.equal(page.status, 500);
+  assert.equal(page.body.error, 'Request could not be completed.');
+
+  const services = await request('/api/services');
+  assert.equal(services.status, 200);
+  assert.ok(Array.isArray(services.body.services));
 });
 
 test('real data quality notes describe each detected source issue', () => {

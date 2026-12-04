@@ -404,19 +404,25 @@ function createServer() {
       }
 
       if (url.pathname === '/' || url.pathname === '/index.html') {
+        const body = fs.readFileSync(path.join(PUBLIC_PATH, 'index.html'));
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
-        res.end(fs.readFileSync(path.join(PUBLIC_PATH, 'index.html')));
+        res.end(body);
         return;
       }
       if (url.pathname === '/app.js' || url.pathname === '/style.css') {
         const asset = path.join(PUBLIC_PATH, path.basename(url.pathname));
+        const body = fs.readFileSync(asset);
         const type = url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8';
         res.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
-        res.end(fs.readFileSync(asset));
+        res.end(body);
         return;
       }
       jsonResponse(res, 404, { error: 'Page not found.' });
     } catch (error) {
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
       jsonResponse(res, error.statusCode || 500, { error: error.statusCode ? error.message : 'Request could not be completed.' });
     }
   });
