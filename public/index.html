@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Service health | Operations</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">OPERATIONS / SERVICE HEALTH</p>
+        <h1>Usage overview</h1>
+        <p class="subtitle">A daily view of reliability, latency, and spend.</p>
+      </div>
+      <div class="updated" id="range-label">Loading data…</div>
+    </header>
+
+    <form id="filters" class="filter-panel">
+      <label>Service<select id="service" name="service"><option value="">All services</option></select></label>
+      <label>From<input id="from" name="from" type="date"></label>
+      <label>To<input id="to" name="to" type="date"></label>
+      <label class="search-field">Search<input id="q" name="q" type="search" placeholder="Service or region"></label>
+      <button type="submit">Apply filters</button>
+      <button type="button" class="button-quiet" id="reset-filters">Reset</button>
+    </form>
+
+    <div id="error-banner" class="error-banner" role="alert" hidden></div>
+
+    <div id="dashboard-results" class="dashboard-results" aria-busy="true">
+      <section class="metric-grid" aria-label="Current period metrics">
+        <article class="metric-card">
+          <p class="metric-label">Services needing attention</p>
+          <p class="metric-value" id="metric-attention">—</p>
+          <p class="metric-note" id="attention-names">Comparing the latest week with the week before.</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Weighted error rate</p>
+          <p class="metric-value" id="metric-errors">—</p>
+          <p class="metric-note" id="error-period">Across observed requests in the latest week.</p>
+        </article>
+        <article class="metric-card">
+          <p class="metric-label">Average daily spend</p>
+          <p class="metric-value" id="metric-spend">—</p>
+          <p class="metric-note" id="spend-period">Sum of each service’s observed daily average.</p>
+        </article>
+      </section>
+
+      <section class="panel attention-panel" aria-labelledby="attention-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">AUTOMATIC SIGNAL</p><h2 id="attention-title">Needs attention</h2></div>
+          <span id="comparison-label" class="period-chip"></span>
+        </div>
+        <div id="attention-content" class="attention-content"><p class="muted">Loading comparison…</p></div>
+      </section>
+
+      <section class="panel" aria-labelledby="service-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">WEEK OVER WEEK</p><h2 id="service-title">Service comparison</h2></div>
+          <p class="muted table-hint">Rates and median daily p95 use observed days only.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th scope="col">Service</th>
+              <th scope="col">Error rate<br><span id="previous-error-head">Prior week</span></th>
+              <th scope="col">Error rate<br><span id="current-error-head">Latest week</span></th>
+              <th scope="col">Median p95<br><span id="previous-p95-head">Prior week</span></th>
+              <th scope="col">Median p95<br><span id="current-p95-head">Latest week</span></th>
+              <th scope="col">Avg daily spend<br><span id="previous-spend-head">Prior week</span></th>
+              <th scope="col">Avg daily spend<br><span id="current-spend-head">Latest week</span></th>
+            </tr></thead>
+            <tbody id="service-rows"><tr><td colspan="7" class="empty-cell">Loading services…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel notes-panel" aria-labelledby="notes-title">
+      <div class="section-heading"><div><p class="eyebrow">SOURCE QUALITY</p><h2 id="notes-title">Data notes</h2></div></div>
+      <ul id="data-notes" class="notes-list"><li class="muted">Loading data notes…</li></ul>
+    </section>
+    <footer>Missing service-days remain missing. A blank comparison means there was no usable observation.</footer>
+  </main>
+</body>
+</html>
