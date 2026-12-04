@@ -12,15 +12,25 @@ Open <http://localhost:3000>. Set `PORT` to use a different port, for example `P
 
 Run the checks with `npm test`.
 
-## What the page shows
+## What the pages show
 
 - Service, date-range, and text filters. Text search matches service names and regions; use the date controls to filter dates.
-- Three numbers for the latest seven days in the selected range: services needing attention, request-weighted error rate, and average daily spend.
-- A week-over-week service table with weighted error rate, median daily p95 latency, and per-service average daily spend. Flagged services appear first.
-- A “Needs attention” callout with the metrics and change that triggered it.
+- The dashboard shows three numbers for the latest seven days in the selected range: services needing attention, request-weighted error rate, and average daily spend.
+- The service comparison table shows each service’s prior and latest weekly error rate, median p95 latency, and average daily spend; flagged services appear first.
+- The “Needs attention” callout shows the metrics and change that triggered each flag. Every flagged service has a “Daily rows →” link to its rows on `/daily`.
+- `/daily` shows the cleaned daily rows with date, service, region, request/error counts, error rate, p95 latency, and cost.
 - Data-quality notes generated from the input rows, including evidence for inferred labels.
 
-The latest date present in the file is treated as today. A comparison uses the last seven days of the selected range and the seven calendar days immediately before them. If fewer than 14 days are selected, the page says a comparison is unavailable; current-period metrics still use whatever selected days are present. Missing service-days remain absent and are never treated as zero. Weekend traffic drops do not trigger the worsening rule because it compares weighted rates and medians, not raw request counts.
+The selected service, date range, and search term are kept in the page URL and carried between the dashboard and `/daily`. The latest date present in the file is treated as today. A comparison uses the last seven days of the selected range and the seven calendar days immediately before them. If fewer than 14 days are selected, the page says a comparison is unavailable; current-period metrics still use whatever selected days are present. Missing service-days remain absent and are never treated as zero. Weekend traffic drops do not trigger the worsening rule because it compares weighted rates and medians, not raw request counts.
+
+## API
+
+All endpoints return JSON and accept GET requests.
+
+- `GET /api/usage` returns `{ rows, count }` with the cleaned daily records. It uses `service`, `from`, `to`, and `q` filters; text search matches service names and regions.
+- `GET /api/summary` returns the comparison periods, headline metrics, attention signals, and per-service comparisons. It uses the same four filters.
+- `GET /api/services` returns `{ services }`, the service names available for the selected `from`, `to`, and `q` filters. `service` is accepted and validated but does not narrow the options list.
+- `GET /api/issues` returns `{ issues }`, the data-quality notes for the source data. These notes are global and are not narrowed by filters.
 
 ## Data handling
 

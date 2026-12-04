@@ -28,6 +28,23 @@ function row(date, service, requests, extra = {}) {
   };
 }
 
+function httpRequest(port, requestPath) {
+  return new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port, path: requestPath }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (part) => { body += part; });
+      res.on('end', () => resolve({ status: res.statusCode, contentType: res.headers['content-type'], body }));
+    });
+    req.on('error', reject);
+  });
+}
+
+async function httpJson(port, requestPath) {
+  const response = await httpRequest(port, requestPath);
+  return { ...response, body: JSON.parse(response.body) };
+}
+
 test('drops only exact duplicate rows, sorts dates, and retains non-latency metrics when p95 is missing', () => {
   const original = row('2026-01-02', 'alpha', 20, { p95_ms: null });
   const result = cleanData([
@@ -141,26 +158,17 @@ test('serves clear 400 JSON responses for invalid API inputs without closing the
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const port = server.address().port;
-  const request = (requestPath) => new Promise((resolve, reject) => {
-    const req = http.get({ host: '127.0.0.1', port, path: requestPath }, (res) => {
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', (part) => { body += part; });
-      res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(body) }));
-    });
-    req.on('error', reject);
-  });
   for (const [requestPath, message] of [
     ['/api/usage?service=not-real', /Unknown service/],
     ['/api/usage?from=2026-02-30', /Invalid from date/],
     ['/api/usage?from=2026-10-20&to=2026-10-01', /on or before/],
     ['/api/usage?from=%E0%A4%A', /Malformed URL/]
   ]) {
-    const response = await request(requestPath);
+    const response = await httpJson(port, requestPath);
     assert.equal(response.status, 400);
     assert.match(response.body.error, message);
   }
-  const healthy = await request('/api/usage');
+  const healthy = await httpJson(port, '/api/usage');
   assert.equal(healthy.status, 200);
 });
 
@@ -175,23 +183,62 @@ test('returns JSON on a static file read failure and keeps serving API requests'
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const port = server.address().port;
-  const request = (requestPath) => new Promise((resolve, reject) => {
-    const req = http.get({ host: '127.0.0.1', port, path: requestPath }, (res) => {
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', (part) => { body += part; });
-      res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(body) }));
-    });
-    req.on('error', reject);
-  });
 
-  const page = await request('/');
+  const page = await httpJson(port, '/');
   assert.equal(page.status, 500);
   assert.equal(page.body.error, 'Request could not be completed.');
 
-  const services = await request('/api/services');
+  const services = await httpJson(port, '/api/services');
   assert.equal(services.status, 200);
   assert.ok(Array.isArray(services.body.services));
+});
+
+test('returns filtered cleaned daily usage rows with all expected fields', async (t) => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const response = await httpJson(server.address().port, '/api/usage?service=search&from=2026-10-24&to=2026-10-30');
+  assert.equal(response.status, 200);
+  assert.equal(response.body.count, 7);
+  assert.equal(response.body.rows.length, 7);
+  for (const item of response.body.rows) {
+    assert.equal(item.service, 'search');
+    assert.ok(item.date >= '2026-10-24' && item.date <= '2026-10-30');
+    for (const field of ['date', 'service', 'region', 'requests', 'errors', 'p95_ms', 'cost_usd']) {
+      assert.ok(Object.hasOwn(item, field), `missing ${field}`);
+    }
+  }
+});
+
+test('serves the dedicated daily page and shared browser helpers with the right content types', async (t) => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const port = server.address().port;
+  const page = await httpRequest(port, '/daily');
+  assert.equal(page.status, 200);
+  assert.match(page.contentType, /^text\/html/);
+
+  const common = await httpRequest(port, '/common.js');
+  assert.equal(common.status, 200);
+  assert.match(common.contentType, /^text\/javascript/);
+});
+
+test('serves dashboard pages despite invalid filter query strings', async (t) => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const port = server.address().port;
+  const dashboard = await httpRequest(port, '/?service=foo');
+  assert.equal(dashboard.status, 200);
+  assert.match(dashboard.contentType, /^text\/html/);
+
+  const daily = await httpRequest(port, '/daily?from=2026-10-20&to=2026-10-10');
+  assert.equal(daily.status, 200);
+  assert.match(daily.contentType, /^text\/html/);
 });
 
 test('real data quality notes describe each detected source issue', () => {

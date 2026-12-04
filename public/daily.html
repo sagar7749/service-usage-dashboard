@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Daily data | Operations</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/common.js" defer></script>
+  <script src="/daily.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">OPERATIONS / SERVICE HEALTH</p>
+        <h1>Daily data</h1>
+        <p class="subtitle">Explore the cleaned daily usage rows by service, region, and date.</p>
+      </div>
+      <div class="header-actions">
+        <a id="overview-link" class="text-link" href="/">← Back to overview</a>
+      </div>
+    </header>
+
+    <form id="daily-filters" class="filter-panel">
+      <label>Service<select id="daily-service" name="service"><option value="">All services</option></select></label>
+      <label>From<input id="daily-from" name="from" type="date"></label>
+      <label>To<input id="daily-to" name="to" type="date"></label>
+      <label class="search-field">Search<input id="daily-q" name="q" type="search" placeholder="Service or region"></label>
+      <button type="submit">Apply filters</button>
+      <button type="button" class="button-quiet" id="daily-reset">Reset</button>
+    </form>
+
+    <div id="daily-error" class="error-banner" role="alert" hidden></div>
+
+    <section id="daily-panel" class="panel daily-page-panel is-stale" aria-busy="true" aria-labelledby="daily-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">DAILY ROWS</p><h2 id="daily-title">Daily data</h2></div>
+        <span id="daily-row-count" class="period-chip">Loading rows…</span>
+      </div>
+      <p class="muted table-hint daily-table-hint">Cleaned rows for the selected filters, newest first. Missing values show as No data.</p>
+      <div class="table-wrap daily-table-wrap">
+        <table class="daily-table">
+          <thead><tr>
+            <th scope="col">Date</th>
+            <th scope="col">Service</th>
+            <th scope="col">Region</th>
+            <th scope="col">Requests</th>
+            <th scope="col">Errors</th>
+            <th scope="col">Error rate</th>
+            <th scope="col">p95</th>
+            <th scope="col">Cost</th>
+          </tr></thead>
+          <tbody id="daily-rows"><tr><td colspan="8" class="empty-cell">Loading rows…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <footer>Missing service-days remain missing and are never shown as zero.</footer>
+  </main>
+</body>
+</html>

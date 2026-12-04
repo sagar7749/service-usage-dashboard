@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f4f6f8">
   <title>Service health | Operations</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/common.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -16,7 +17,10 @@
         <h1>Usage overview</h1>
         <p class="subtitle">A daily view of reliability, latency, and spend.</p>
       </div>
-      <div class="updated" id="range-label">Loading data…</div>
+      <div class="header-actions">
+        <div class="updated" id="range-label">Loading data…</div>
+        <a id="daily-link" class="text-link" href="/daily">Open daily data <span aria-hidden="true">→</span></a>
+      </div>
     </header>
 
     <form id="filters" class="filter-panel">

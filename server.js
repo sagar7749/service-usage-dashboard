@@ -378,9 +378,9 @@ function createServer() {
         jsonResponse(res, 405, { error: 'Only GET requests are supported.' });
         return;
       }
-      const filters = parseFilters(req.url);
       url = new URL(req.url, 'http://localhost');
       if (url.pathname.startsWith('/api/')) {
+        const filters = parseFilters(req.url);
         if (url.pathname === '/api/usage') {
           const rows = filterRows(filters).filter((row) => isValidDate(row.date));
           jsonResponse(res, 200, { rows, count: rows.length });
@@ -409,7 +409,13 @@ function createServer() {
         res.end(body);
         return;
       }
-      if (url.pathname === '/app.js' || url.pathname === '/style.css') {
+      if (url.pathname === '/daily' || url.pathname === '/daily.html') {
+        const body = fs.readFileSync(path.join(PUBLIC_PATH, 'daily.html'));
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+        res.end(body);
+        return;
+      }
+      if (['/app.js', '/common.js', '/daily.js', '/style.css'].includes(url.pathname)) {
         const asset = path.join(PUBLIC_PATH, path.basename(url.pathname));
         const body = fs.readFileSync(asset);
         const type = url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8';

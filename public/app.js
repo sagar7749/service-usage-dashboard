@@ -7,15 +7,12 @@ const toInput = document.querySelector('#to');
 const queryInput = document.querySelector('#q');
 const errorBanner = document.querySelector('#error-banner');
 let servicesReady = false;
-
-function queryString() {
-  const params = new URLSearchParams();
-  if (serviceSelect.value) params.set('service', serviceSelect.value);
-  if (fromInput.value) params.set('from', fromInput.value);
-  if (toInput.value) params.set('to', toInput.value);
-  if (queryInput.value.trim()) params.set('q', queryInput.value.trim());
-  return params.toString();
-}
+const { buildQueryString, percent, money, latency } = window.DashboardCommon;
+const initialParams = new URLSearchParams(window.location.search);
+let initialService = initialParams.get('service') || '';
+fromInput.value = initialParams.get('from') || '';
+toInput.value = initialParams.get('to') || '';
+queryInput.value = initialParams.get('q') || '';
 
 function formatDate(date) {
   if (!date) return '—';
@@ -26,19 +23,17 @@ function formatRange(from, to) {
   return from && to ? `${formatDate(from)} – ${formatDate(to)}` : 'No observed dates';
 }
 
-function percent(value) {
-  return value == null || !Number.isFinite(value) ? 'No data' : `${(value * 100).toFixed(2)}%`;
-}
-
-function money(value) {
-  return value == null || !Number.isFinite(value) ? 'No data' : new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
-}
-
-function latency(value) {
-  return value == null || !Number.isFinite(value) ? 'No data' : `${Math.round(value).toLocaleString()} ms`;
-}
-
 function safeText(node, value) { node.textContent = value; }
+
+function currentFilters() {
+  return { service: serviceSelect.value || initialService, from: fromInput.value, to: toInput.value, q: queryInput.value };
+}
+
+function syncLocation() {
+  const qs = buildQueryString(currentFilters());
+  window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+  document.querySelector('#daily-link').href = `/daily${qs ? `?${qs}` : ''}`;
+}
 
 function signedNumber(value, digits = 2) {
   if (value > 0) return `+${value.toFixed(digits)}`;
@@ -70,7 +65,7 @@ function headlineNotes(summary) {
   };
 }
 
-function appendAlert(container, item) {
+function appendAlert(container, item, filters) {
   const article = document.createElement('article');
   article.className = 'alert-item';
   const heading = document.createElement('h3');
@@ -88,11 +83,16 @@ function appendAlert(container, item) {
     reasons.push(`Median p95 ${latency(item.medianP95Previous)} → ${latency(item.medianP95Current)}${ratio ? ` (${ratio.toFixed(1)}×, +${Math.round(delta)} ms)` : ` (+${Math.round(delta)} ms)`}.`);
   }
   detail.textContent = reasons.join(' ');
-  article.append(heading, detail);
+  const dailyLink = document.createElement('a');
+  dailyLink.className = 'text-link alert-daily-link';
+  dailyLink.textContent = 'Daily rows →';
+  const qs = buildQueryString({ ...filters, service: item.service });
+  dailyLink.href = `/daily${qs ? `?${qs}` : ''}`;
+  article.append(heading, detail, dailyLink);
   container.append(article);
 }
 
-function renderSummary(summary) {
+function renderSummary(summary, filters) {
   const notes = headlineNotes(summary);
   safeText(document.querySelector('#range-label'), `Showing ${formatRange(summary.range.from, summary.range.to)}`);
   safeText(document.querySelector('#metric-attention'), summary.comparisonPossible && summary.services.length ? String(summary.headlines.servicesNeedingAttention.length) : '—');
@@ -117,7 +117,7 @@ function renderSummary(summary) {
     } else if (summary.attention.length) {
       const list = document.createElement('div');
       list.className = 'alert-list';
-      summary.attention.forEach((item) => appendAlert(list, item));
+      summary.attention.forEach((item) => appendAlert(list, item, filters));
       panel.append(list);
     } else {
       const clear = document.createElement('p');
@@ -194,24 +194,29 @@ async function loadDashboard() {
   results.classList.add('is-stale');
   results.setAttribute('aria-busy', 'true');
   try {
-    const qs = queryString();
+    syncLocation();
     if (!servicesReady) {
-      const serviceResponse = await fetch(`/api/services${qs ? `?${qs}` : ''}`);
+      const serviceResponse = await fetch('/api/services');
       const serviceData = await serviceResponse.json();
       if (!serviceResponse.ok) throw new Error(serviceData.error || 'Could not load services.');
-      const selected = serviceSelect.value;
+      const selected = serviceSelect.value || initialService;
       serviceSelect.replaceChildren(new Option('All services', ''));
       for (const service of serviceData.services) serviceSelect.add(new Option(service, service));
+      if (selected && !serviceData.services.includes(selected)) serviceSelect.add(new Option(selected, selected));
       serviceSelect.value = selected;
+      initialService = '';
       servicesReady = true;
     }
+    const filters = currentFilters();
+    const qs = buildQueryString(filters);
+    syncLocation();
     const [summaryResponse, issuesResponse] = await Promise.all([
       fetch(`/api/summary${qs ? `?${qs}` : ''}`), fetch('/api/issues')
     ]);
     const [summary, issues] = await Promise.all([summaryResponse.json(), issuesResponse.json()]);
     if (!summaryResponse.ok) throw new Error(summary.error || 'Could not load summary.');
     if (!issuesResponse.ok) throw new Error(issues.error || 'Could not load data notes.');
-    renderSummary(summary);
+    renderSummary(summary, filters);
     renderIssues(issues.issues);
     results.classList.remove('is-stale');
     results.setAttribute('aria-busy', 'false');
@@ -227,6 +232,7 @@ filtersForm.addEventListener('submit', (event) => {
 });
 document.querySelector('#reset-filters').addEventListener('click', () => {
   filtersForm.reset();
+  initialService = '';
   servicesReady = false;
   loadDashboard();
 });
